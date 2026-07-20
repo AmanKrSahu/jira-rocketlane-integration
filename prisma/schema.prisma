@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model TrackedInitiative {
+  id                   String        @id @default(uuid())
+  jiraInitiativeKey    String        @unique @map("jira_initiative_key")
+  partnerName          String        @map("partner_name")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+  syncProjects         SyncProject[]
+
+  @@map("tracked_initiatives")
+}
+
+model SyncProject {
+  id                   String             @id @default(uuid())
+  jiraReleaseKey       String             @unique @map("jira_release_key")
+  jiraReleaseName      String             @map("jira_release_name")
+  rocketlaneProjectId  String             @map("rocketlane_project_id")
+  status               SyncStatus         @default(PENDING)
+  initiativeId         String             @map("initiative_id")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+  initiative           TrackedInitiative  @relation(fields: [initiativeId], references: [id])
+  phases               SyncPhase[]
+
+  @@map("sync_projects")
+}
+
+model SyncPhase {
+  id                 String      @id @default(uuid())
+  jiraEpicKey        String      @map("jira_epic_key")
+  jiraEpicName       String      @map("jira_epic_name")
+  rocketlanePhaseId  String      @map("rocketlane_phase_id")
+  projectId          String      @map("project_id")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
+  project            SyncProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks              SyncTask[]
+
+  @@unique([jiraEpicKey, projectId])
+  @@map("sync_phases")
+}
+
+model SyncTask {
+  id                  String         @id @default(uuid())
+  jiraTaskKey         String         @unique @map("jira_task_key")
+  jiraTaskName        String         @map("jira_task_name")
+  jiraStatus          String         @default("") @map("jira_status")
+  jiraAssigneeEmail   String?        @map("jira_assignee_email")
+  jiraPriority        String?        @map("jira_priority")
+  jiraStartDate       String?        @map("jira_start_date")
+  jiaDueDate          String?        @map("jira_due_date")
+  rocketlaneTaskId    String         @map("rocketlane_task_id")
+  phaseId             String         @map("phase_id")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+  phase               SyncPhase      @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  attachments         SyncAttachment[]
+
+  @@map("sync_tasks")
+}
+
+model SyncAttachment {
+  id              String   @id @default(uuid())
+  jiraAttachmentId String  @unique @map("jira_attachment_id")
+  filename        String
+  taskId          String   @map("task_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  task            SyncTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("sync_attachments")
+}
+
+enum SyncStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
